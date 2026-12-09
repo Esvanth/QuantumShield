@@ -17,7 +17,7 @@ The whole pipeline is containerised with Docker and deployed on **AWS**: an EC2 
 
 ## Methodology (KDD workflow)
 
-![KDD workflow](docs/kdd_workflow.png)
+
 
 *Five-stage KDD workflow: data selection, cleaning and de-duplication, transformation, hybrid model mining and calibration, and interpretation and evaluation.*
 
