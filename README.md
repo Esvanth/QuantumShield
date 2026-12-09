@@ -15,6 +15,14 @@ The whole pipeline is containerised with Docker and deployed on **AWS**: an EC2 
 
 ---
 
+## Methodology (KDD workflow)
+
+![KDD workflow](docs/kdd_workflow.png)
+
+*Five-stage KDD workflow: data selection, cleaning and de-duplication, transformation, hybrid model mining and calibration, and interpretation and evaluation.*
+
+---
+
 ## Live Deployment
 
 | Service | URL |
@@ -29,15 +37,15 @@ The whole pipeline is containerised with Docker and deployed on **AWS**: an EC2 
 
 | Hypothesis | Test | CICIDS2017 | CICIoT2023 | Verdict |
 |---|---|---|---|---|
-| **H1** Weighted ensemble beats best single model | McNemar paired test | F1 = 0.9537 vs 0.9528, p = 2.1 × 10⁻⁵ | Tied (saturated corpus) | Supported (CICIDS2017) |
+| **H1** Weighted ensemble beats best single model | McNemar paired test | F1 = 0.9537 vs 0.9528, p = 2.1 × 10⁻⁵ | Not supported (both near ceiling) | Supported (CICIDS2017 only) |
 | **H2** HybridQNN parameter efficiency (≥ 90% F1 at ≥ 3× fewer params) | F1 ratio + param ratio | 93.6% of CNN-1D's F1 with 55.9× fewer params | 99.9% of LSTM's F1 | **Supported** |
 | **H3** SHAP top-5 features match classical attack signatures | Expert list match | 5/5 (Fwd PSH Flags, SYN Flag Count, Flow Packets/s, Fwd Packets/s, PSH Flag Count) | Supported by analogy | **Supported** |
 | **H4** Quantum autoencoder zero-shot AUROC ≥ 0.85 | Unsupervised AUROC | 0.888 | 0.941 | **Supported** |
-| **H5** Member spread separates correct from incorrect | Mann-Whitney U | 5.8× separation, p < 10⁻³⁰⁰ | 7.9× separation, p < 10⁻³⁰⁰ | **Supported** |
+| **H5** Member spread separates correct from incorrect | Mann-Whitney U | U = 2.07 × 10⁹, p < 10⁻³⁰⁰ | U = 5.88 × 10⁸, p < 10⁻³⁰⁰ | **Supported** |
 
-**Abstention gate in production** (CICIDS2017, τ_abstain = 0.07):
-- Routes 18.2% of flows to human review
-- Lifts accuracy on the acted-on fraction from **98.43% → 99.95%**
+**Abstention gate** (offline evaluation on the held-out test sets):
+- CICIDS2017 (τ_abstain = 0.070): routes 18.2% of flows to human review and lifts acted-on accuracy from **98.43% → 99.95%**
+- CICIoT2023 (τ_abstain = 0.050): routes 3.9% of flows to human review and lifts acted-on accuracy from **99.47% → 99.66%**
 
 ---
 
@@ -70,7 +78,7 @@ python src/preprocessing.py --dataset cicids2017
 python src/preprocessing.py --dataset ciciot2023
 ```
 
-StandardScaler + PCA reduces 78 features to 16 components (captures approximately 83.67% variance on CICIDS2017). Outputs land in `data/processed/<dataset>/` plus `models/<dataset>/scaler.pkl` and `models/<dataset>/pca.pkl`.
+StandardScaler + PCA reduces 78 features to 16 components. Outputs land in `data/processed/<dataset>/` plus `models/<dataset>/scaler.pkl` and `models/<dataset>/pca.pkl`.
 
 ### 4. Train the four learners
 
@@ -131,6 +139,10 @@ streamlit run deployment/dashboard.py
 
 ## Architecture
 
+![System architecture](docs/system_architecture.png)
+
+*(a) Detection and explanation pipeline. (b) Cloud deployment on AWS.*
+
 ```
 Raw CICFlowMeter traffic (78 features)
          │
@@ -145,7 +157,7 @@ Raw CICFlowMeter traffic (78 features)
                        Weighted soft-voting ensemble   (w = (1,4,4,1), τ = 0.468 on CICIDS2017)
                                                 │
                                                 ▼
-                       Abstention gate   (spread > τ_abstain → defer to human review)
+                       Abstention gate   (spread ≥ τ_abstain → defer to human review)
                                                 │
                                                 ▼
                        Verdict  +  SHAP explanation (projected onto 78 raw features)
@@ -157,7 +169,7 @@ Raw CICFlowMeter traffic (78 features)
                        Streamlit live-detection console on AWS EC2 t3.micro
 ```
 
-An **unsupervised quantum autoencoder** (8 → 4 latent, 376 parameters) runs alongside, trained on BENIGN flows only and scored by reconstruction MSE as the H4 zero-shot anomaly detector.
+An **unsupervised quantum autoencoder** (8 → 4 latent, 316 parameters) runs alongside, trained on BENIGN flows only and scored by reconstruction MSE as the H4 zero-shot anomaly detector.
 
 ---
 
@@ -256,19 +268,17 @@ curl "http://3.254.138.3:5000/recent?day=$(date +%Y-%m-%d)&n=5"
 
 ## References (selected)
 
-- Bharathi et al. (2026) — A quantum-classical hybrid framework for cloud intrusion detection. *EPJ Quantum Technology*, 13(4).
-- Abreu et al. (2024) — A quantum neural network for intrusion detection in IoT networks. *IEEE ISCC 2024*.
-- Abreu et al. (2025) — Hybrid quantum-classical learning for network traffic classification. *Int. J. Network Management*, 35(2).
-- Bellante et al. (2025) — Explainable AI for cybersecurity: a survey. *Computers & Security*, 148.
-- Shahraki et al. (2020) — Boosting algorithms for network intrusion detection. *Journal of Cloud Computing*, 9(1).
-- Hdaib et al. (2024) — Quantum neural networks for intrusion detection: a comparative study. *arXiv:2402.08176*.
-- Havlíček et al. (2019) — Supervised learning with quantum-enhanced feature spaces. *Nature*, 567(7747).
-- Schuld and Petruccione (2021) — *Machine Learning with Quantum Computers*. Springer.
-- Lundberg and Lee (2017) — A unified approach to interpreting model predictions. *NeurIPS*.
-- Geifman and El-Yaniv (2017) — Selective classification for deep neural networks. *NeurIPS*.
-- Sharafaldin et al. (2018) — Toward generating a new intrusion detection dataset. *ICISSP*.
-- Neto et al. (2023) — CICIoT2023: A real-time dataset and benchmark for large-scale attacks in IoT environment. *Sensors*, 23(13).
-- Chow (1970) — On optimum recognition error and reject tradeoff. *IEEE Trans. Info. Theory*, 16(1).
+- Abreu, D., Rothenberg, C. E. and Abelem, A. (2024) 'QML-IDS: Quantum machine learning intrusion detection system', *IEEE ISCC 2024*.
+- Abreu, D., Moura, D., Rothenberg, C. E. and Abelem, A. (2025) 'QuantumNetSec: Quantum machine learning for network security', *International Journal of Network Management*, 35(4), e70018.
+- Bharathi, I., Sonai, V. and S, S. (2026) 'Quantum-driven enhanced machine learning algorithm for intrusion detection in Internet of Things environment', *EPJ Quantum Technology*, 13, 20.
+- Bergholm, V. et al. (2022) 'PennyLane: Automatic differentiation of hybrid quantum-classical computations', arXiv:1811.04968.
+- Schuld, M., Bocharov, A., Svore, K. M. and Wiebe, N. (2020) 'Circuit-centric quantum classifiers', *Physical Review A*, 101(3), 032308.
+- Havlíček, V. et al. (2019) 'Supervised learning with quantum-enhanced feature spaces', *Nature*, 567(7747).
+- Lundberg, S. M. and Lee, S.-I. (2017) 'A unified approach to interpreting model predictions', *NeurIPS*.
+- Geifman, Y. and El-Yaniv, R. (2017) 'Selective classification for deep neural networks', *NeurIPS*.
+- Chow, C. K. (1970) 'On optimum recognition error and reject tradeoff', *IEEE Trans. Information Theory*, 16(1).
+- Sharafaldin, I., Lashkari, A. H. and Ghorbani, A. A. (2018) 'Toward generating a new intrusion detection dataset and intrusion traffic characterization', *ICISSP*.
+- Neto, E. C. P. et al. (2023) 'CICIoT2023: A real-time dataset and benchmark for large-scale attacks in IoT environment', *Sensors*, 23(13).
 
 Full bibliography in the research report.
 
