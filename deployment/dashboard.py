@@ -32,7 +32,7 @@ import requests
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
-API = st.secrets.get("API_URL", os.environ.get("QS_API", "http://localhost:5000"))
+API = os.environ.get("QS_API", "http://localhost:5000")
 RESULTS_DIR = os.environ.get("QS_RESULTS", "results")
 DATA_DIR = os.environ.get("QS_DATA", os.path.join("data", "processed"))
 
